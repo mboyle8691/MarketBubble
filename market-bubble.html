@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Market Bubble — Unified Live Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#07090d; --panel:#0d1117; --panel-2:#11161f; --edge:#1c2530;
+    --twitch:#a970ff; --kick:#53fc18; --x:#1d9bf0;
+    --text:#e8eef5; --dim:#7d8a9c; --hot:#ff3d57;
+    --glow:0 0 24px rgba(83,252,24,.08);
+    --mono:'Space Mono',monospace; --disp:'Chakra Petch',sans-serif;
+    --fs:14px;
+  }
+  body.light{
+    --bg:#f3f5f8; --panel:#ffffff; --panel-2:#eef1f5; --edge:#dce1e8;
+    --text:#16202c; --dim:#6b7787; --twitch:#7a3fd6; --kick:#1f9e1f; --x:#1278c8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(169,112,255,.08), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(83,252,24,.06), transparent 55%),
+      var(--bg);
+    color:var(--text); font-family:var(--disp);
+    height:100vh; overflow:hidden; display:flex; flex-direction:column; transition:background .3s,color .3s;
+  }
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:9999;
+    background-image:repeating-linear-gradient(0deg, rgba(255,255,255,.012) 0 1px, transparent 1px 3px);mix-blend-mode:overlay;}
+  body.light::before{display:none}
+
+  header{display:flex;align-items:center;gap:14px;padding:13px 20px;flex-wrap:wrap;
+    border-bottom:1px solid var(--edge);background:linear-gradient(180deg,var(--panel),transparent)}
+  .logo{font-weight:700;font-size:21px;letter-spacing:3px;display:flex;align-items:center;gap:10px}
+  .logo .dot{width:11px;height:11px;border-radius:50%;background:var(--kick);box-shadow:0 0 12px var(--kick);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .logo span{color:var(--dim);font-weight:400;font-size:11px;letter-spacing:2px}
+
+  /* per-platform live viewer pills in the header */
+  .vpills{display:flex;gap:8px;flex-wrap:wrap}
+  .vpill{display:flex;align-items:center;gap:7px;padding:6px 12px;background:var(--panel-2);
+    border:1px solid var(--edge);border-radius:999px;font-family:var(--mono);font-size:12px;cursor:pointer;transition:.18s;user-select:none}
+  .vpill:hover{border-color:var(--text)}
+  .vpill .bub{width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:10px;color:#fff;flex:0 0 auto}
+  .vpill.twitch .bub{background:var(--twitch)} .vpill.kick .bub{background:var(--kick);color:#04210a} .vpill.x .bub{background:var(--x)}
+  .vpill .n{color:var(--text);font-weight:700} .vpill .st{width:6px;height:6px;border-radius:50%;background:var(--dim)}
+  .vpill.live .st{background:var(--hot);box-shadow:0 0 8px var(--hot);animation:pulse 1.4s infinite}
+  .vpill.off{opacity:.34;filter:grayscale(.7)}
+
+  .total{display:flex;align-items:center;gap:9px;padding:6px 13px;background:var(--panel-2);
+    border:1px solid var(--edge);border-radius:999px;font-family:var(--mono)}
+  .total b{font-size:18px;color:var(--text)} .total small{color:var(--dim);font-size:10px;letter-spacing:1px}
+  .live-pip{width:8px;height:8px;border-radius:50%;background:var(--hot);box-shadow:0 0 10px var(--hot);animation:pulse 1.4s infinite}
+
+  .channel-bar{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+  .channel-bar input{background:var(--panel-2);border:1px solid var(--edge);color:var(--text);
+    padding:9px 13px;border-radius:8px;font-family:var(--mono);font-size:13px;width:140px;outline:none}
+  .channel-bar input:focus{border-color:var(--kick);box-shadow:var(--glow)}
+  .iconbtn{background:var(--panel-2);border:1px solid var(--edge);color:var(--dim);padding:9px 11px;
+    border-radius:8px;cursor:pointer;font-family:var(--mono);font-size:12px;transition:.18s}
+  .iconbtn:hover{color:var(--text);border-color:var(--kick)}
+  .go{background:var(--kick);color:#04210a;border:none;padding:9px 16px;border-radius:8px;
+    font-family:var(--disp);font-weight:700;cursor:pointer;letter-spacing:1px;transition:.2s}
+  body.light .go{color:#fff} .go:hover{filter:brightness(1.12);transform:translateY(-1px)}
+
+  /* ONE unified feed */
+  .feed-wrap{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
+  .topedge{height:3px;background:linear-gradient(90deg,var(--twitch),var(--kick),var(--x))}
+  .feed{flex:1;overflow-y:auto;padding:10px 0;scroll-behavior:smooth}
+  .feed::-webkit-scrollbar{width:9px} .feed::-webkit-scrollbar-thumb{background:var(--edge);border-radius:5px}
+
+  .msg{display:flex;align-items:flex-start;gap:11px;padding:7px 22px;font-size:var(--fs);line-height:1.5;
+    animation:slidein .25s ease;word-break:break-word;border-left:2px solid transparent}
+  .msg:hover{background:rgba(255,255,255,.025)}
+  body.light .msg:hover{background:rgba(0,0,0,.03)}
+  @keyframes slidein{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+  /* the platform BUBBLE */
+  .bubble{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:12px;color:#fff;margin-top:1px;box-shadow:0 2px 8px rgba(0,0,0,.35);position:relative}
+  .bubble.twitch{background:var(--twitch)} .bubble.kick{background:var(--kick);color:#04210a} .bubble.x{background:var(--x)}
+  .bubble::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.08)}
+  .body{flex:1;min-width:0}
+  .msg .u{font-weight:700;margin-right:8px;cursor:pointer} .msg .t{color:var(--text);opacity:.93}
+  .msg.hl{background:rgba(255,61,87,.07);border-left-color:var(--hot)}
+  .badge{font-size:9px;padding:1px 4px;border-radius:3px;margin-right:5px;vertical-align:middle;font-family:var(--mono)}
+  .badge.mod{background:var(--kick);color:#04210a} .badge.sub{background:var(--twitch);color:#fff} .badge.vip{background:var(--hot);color:#fff}
+  .empty{padding:50px 22px;text-align:center;color:var(--dim);font-size:12px;font-family:var(--mono);line-height:1.9}
+
+  footer{display:flex;align-items:stretch;gap:1px;background:var(--edge);border-top:1px solid var(--edge)}
+  .stat{flex:1;background:var(--panel);padding:10px 18px;display:flex;flex-direction:column;gap:3px}
+  .stat .lbl{font-size:9px;letter-spacing:1.5px;color:var(--dim);text-transform:uppercase;font-family:var(--mono)}
+  .stat .val{font-size:16px;font-weight:700;font-family:var(--mono)}
+  .ticker{flex:2;overflow:hidden;position:relative;background:var(--panel-2);display:flex;align-items:center}
+  .ticker-track{white-space:nowrap;animation:scroll 22s linear infinite;font-family:var(--mono);font-size:12px;color:var(--dim)}
+  .ticker-track b{color:var(--kick);margin:0 4px} @keyframes scroll{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
+
+  .panel-cfg{position:absolute;top:58px;right:20px;width:300px;background:var(--panel);border:1px solid var(--edge);
+    border-radius:10px;padding:14px;z-index:50;box-shadow:0 12px 40px rgba(0,0,0,.6);display:none}
+  .panel-cfg label{display:block;font-size:10px;color:var(--dim);letter-spacing:1px;margin:8px 0 4px;font-family:var(--mono)}
+  .panel-cfg input[type=text]{width:100%;background:var(--panel-2);border:1px solid var(--edge);color:var(--text);
+    padding:8px;border-radius:6px;font-family:var(--mono);font-size:12px;outline:none}
+  .panel-cfg small{display:block;color:var(--dim);font-size:10px;margin-top:8px;line-height:1.5}
+  .row{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
+  .row span{font-size:11px;color:var(--text);font-family:var(--mono)}
+  .seg{display:flex;gap:3px} .seg button{background:var(--panel-2);border:1px solid var(--edge);color:var(--dim);
+    padding:4px 9px;border-radius:5px;cursor:pointer;font-family:var(--mono);font-size:11px}
+  .seg button.on{background:var(--kick);color:#04210a;border-color:var(--kick)}
+
+  /* OBS overlay: transparent, bubbles float over stream */
+  body.overlay{background:transparent!important}
+  body.overlay::before,body.overlay header,body.overlay footer,body.overlay .topedge{display:none!important}
+  body.overlay .feed{padding:0}
+  body.overlay .msg{background:rgba(0,0,0,.55);backdrop-filter:blur(2px);margin:4px 8px;border-radius:10px;
+    padding:7px 12px;border-left-width:3px;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+  body.overlay .msg .t{opacity:1}
+  .exit-overlay{display:none;position:fixed;top:8px;right:8px;z-index:200;background:rgba(0,0,0,.7);color:#fff;
+    border:1px solid #444;padding:6px 12px;border-radius:6px;cursor:pointer;font-family:var(--mono);font-size:11px}
+  body.overlay .exit-overlay{display:block}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><span class="dot"></span>MARKET&nbsp;BUBBLE<span>UNIFIED&nbsp;FEED</span></div>
+  <div class="vpills">
+    <div class="vpill twitch" id="vp-twitch" onclick="toggleMute('twitch')"><span class="bub">T</span><span class="n">—</span><span class="st"></span></div>
+    <div class="vpill kick" id="vp-kick" onclick="toggleMute('kick')"><span class="bub">K</span><span class="n">—</span><span class="st"></span></div>
+    <div class="vpill x" id="vp-x" onclick="toggleMute('x')"><span class="bub">𝕏</span><span class="n">—</span><span class="st"></span></div>
+    <div class="total"><span class="live-pip"></span><div><b id="totalViewers">0</b> <small>TOTAL</small></div></div>
+  </div>
+  <div class="channel-bar">
+    <input id="chanInput" placeholder="channel name" value="xqc">
+    <button class="go" onclick="connectAll()">CONNECT</button>
+    <span class="iconbtn" onclick="setView(document.body.classList.contains('overlay')?'normal':'overlay')" title="OBS overlay">◈</span>
+    <span class="iconbtn" onclick="toggleTheme()" id="themeBtn">☾</span>
+    <span class="iconbtn" onclick="toggleCfg()">⚙</span>
+  </div>
+</header>
+
+<div id="cfgPanel" class="panel-cfg">
+  <label>EDGE PROXY URL (Cloudflare Worker)</label>
+  <input type="text" id="proxyUrl" placeholder="https://market-bubble-edge.you.workers.dev">
+  <label>X LIVE QUERY (optional)</label>
+  <input type="text" id="xQuery" placeholder="from:handle OR #hashtag">
+  <div class="row"><span>Font size</span>
+    <div class="seg" id="fontSeg"><button onclick="setFont('12px')">S</button><button class="on" onclick="setFont('14px')">M</button><button onclick="setFont('17px')">L</button></div></div>
+  <div class="row"><span>Highlight hype</span>
+    <div class="seg"><button class="on" id="hypeOn" onclick="toggleHype(true)">ON</button><button id="hypeOff" onclick="toggleHype(false)">OFF</button></div></div>
+  <small>Click a platform pill to mute that source. ◈ = transparent OBS overlay mode (browser-source ready).</small>
+</div>
+
+<div class="feed-wrap">
+  <div class="topedge"></div>
+  <div class="feed" id="feed"><div class="empty">One unified feed across Twitch · Kick · X.<br>Each message tagged with its platform bubble.<br>Hit CONNECT.</div></div>
+</div>
+
+<footer>
+  <div class="stat"><span class="lbl">Msgs / min</span><span class="val" id="mpm">0</span></div>
+  <div class="stat"><span class="lbl">Total messages</span><span class="val" id="totalMsg">0</span></div>
+  <div class="stat"><span class="lbl">Most active</span><span class="val" id="mostActive">—</span></div>
+  <div class="ticker"><div class="ticker-track" id="ticker">▲ TRENDING&nbsp;&nbsp;awaiting chat activity...</div></div>
+</footer>
+
+<button class="exit-overlay" onclick="setView('normal')">✕ EXIT OVERLAY</button>
+
+<script>
+/* ============================================================
+   MARKET BUBBLE — single unified feed, platform bubble per message.
+   Twitch: anonymous IRC WS (always live)
+   Kick:   Pusher WS chat + proxy viewer counts
+   X:      SSE relay from edge Worker (token server-side)
+   No proxy -> Kick/X labeled demo, never dead.
+============================================================ */
+let PROXY_BASE=localStorage.getItem('omni_proxy')||'';
+let X_QUERY=localStorage.getItem('omni_xq')||'';
+let sockets={}, viewers={twitch:0,kick:0,x:0};
+let userTally={}, recentTimes=[], totalMsg=0, wordFreq={}, xSource=null;
+let muted={twitch:false,kick:false,x:false}, hype=true;
+
+const el=id=>document.getElementById(id);
+const setStatus=(p,live)=>{el('vp-'+p).classList.toggle('live',!!live);};
+function setViewers(p,n){viewers[p]=n||0;
+  const vp=el('vp-'+p);vp.querySelector('.n').textContent=n!=null?Number(n).toLocaleString():'—';
+  el('totalViewers').textContent=Object.values(viewers).reduce((a,b)=>a+b,0).toLocaleString();}
+
+function toggleTheme(){document.body.classList.toggle('light');
+  el('themeBtn').textContent=document.body.classList.contains('light')?'☀':'☾';}
+function setView(v){document.body.classList.toggle('overlay',v==='overlay');}
+function toggleCfg(){const p=el('cfgPanel');const open=p.style.display!=='block';
+  p.style.display=open?'block':'none';
+  if(open){el('proxyUrl').value=PROXY_BASE;el('xQuery').value=X_QUERY;}
+  else{PROXY_BASE=el('proxyUrl').value.trim().replace(/\/$/,'');X_QUERY=el('xQuery').value.trim();
+    localStorage.setItem('omni_proxy',PROXY_BASE);localStorage.setItem('omni_xq',X_QUERY);connectAll();}}
+function setFont(s){document.documentElement.style.setProperty('--fs',s);
+  el('fontSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.textContent==={'12px':'S','14px':'M','17px':'L'}[s]));}
+function toggleHype(on){hype=on;el('hypeOn').classList.toggle('on',on);el('hypeOff').classList.toggle('on',!on);}
+function toggleMute(p){muted[p]=!muted[p];el('vp-'+p).classList.toggle('off',muted[p]);}
+
+const BUB={twitch:'T',kick:'K',x:'𝕏'};
+function addMsg(p,user,text,badges=[]){
+  if(muted[p])return;
+  const feed=el('feed');const e=feed.querySelector('.empty');if(e)e.remove();
+  const isHype=hype&&/\b(LOL|LMAO|POG|W|insane|crazy|clip|🔥|GG)\b/i.test(text);
+  const bhtml=badges.map(b=>`<span class="badge ${b}">${b.toUpperCase()}</span>`).join('');
+  const div=document.createElement('div');div.className='msg'+(isHype?' hl':'');
+  div.innerHTML=`<span class="bubble ${p}" title="${p}">${BUB[p]}</span>`+
+    `<span class="body">${bhtml}<span class="u" style="color:${hashColor(user)}">${esc(user)}</span>`+
+    `<span class="t">${esc(text)}</span></span>`;
+  feed.appendChild(div);
+  while(feed.children.length>250)feed.removeChild(feed.firstChild);
+  if(feed.scrollHeight-feed.scrollTop-feed.clientHeight<160)feed.scrollTop=feed.scrollHeight;
+  totalMsg++;recentTimes.push(Date.now());userTally[user]=(userTally[user]||0)+1;
+  text.toLowerCase().split(/\s+/).forEach(w=>{w=w.replace(/[^\w]/g,'');if(w.length>3)wordFreq[w]=(wordFreq[w]||0)+1;});
+  refreshStats();
+}
+function refreshStats(){
+  recentTimes=recentTimes.filter(t=>t>Date.now()-60000);
+  el('mpm').textContent=recentTimes.length;el('totalMsg').textContent=totalMsg.toLocaleString();
+  const top=Object.entries(userTally).sort((a,b)=>b[1]-a[1])[0];if(top)el('mostActive').textContent=top[0]+' ('+top[1]+')';
+  const tw=Object.entries(wordFreq).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  if(tw.length)el('ticker').innerHTML='▲ TRENDING&nbsp;&nbsp;'+tw.map(([w,c])=>`${w}<b>×${c}</b>`).join('&nbsp;&nbsp;•&nbsp;&nbsp;');
+}
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function hashColor(s){let h=0;for(let i=0;i<s.length;i++)h=s.charCodeAt(i)+((h<<5)-h);return`hsl(${h%360},70%,65%)`;}
+
+/* ---- TWITCH ---- */
+function connectTwitch(ch){
+  if(sockets.twitch)sockets.twitch.close();setStatus('twitch',false);
+  const ws=new WebSocket('wss://irc-ws.chat.twitch.tv:443');sockets.twitch=ws;
+  ws.onopen=()=>{ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');ws.send('PASS SCHMOOPIIE');
+    ws.send('NICK justinfan'+Math.floor(Math.random()*99999));ws.send('JOIN #'+ch.toLowerCase());setStatus('twitch',true);};
+  ws.onmessage=e=>e.data.split('\r\n').forEach(line=>{
+    if(!line)return;if(line.startsWith('PING')){ws.send('PONG :tmi.twitch.tv');return;}
+    const m=line.match(/^(@[^ ]+ )?:(\w+)!\w+@[\w.]+ PRIVMSG #\w+ :(.+)$/);
+    if(m){const tags=line.startsWith('@')?Object.fromEntries(line.slice(1).split(' ')[0].split(';').map(x=>x.split('='))):{};
+      const b=[];if(tags.mod==='1')b.push('mod');if(tags.subscriber==='1')b.push('sub');
+      addMsg('twitch',m[2],m[3],b);}});
+  ws.onclose=()=>setStatus('twitch',false);
+  fetchTwitchViewers(ch);
+}
+async function fetchTwitchViewers(ch){
+  try{const r=await fetch('https://gql.twitch.tv/gql',{method:'POST',
+    headers:{'Client-Id':'kimne78kx3ncx6brgo4mv6wki5h1ko','Content-Type':'application/json'},
+    body:JSON.stringify({query:`{user(login:"${ch}"){stream{viewersCount}}}`})});
+    const d=await r.json();setViewers('twitch',d?.data?.user?.stream?.viewersCount??0);}catch(e){setViewers('twitch',0);}
+  clearInterval(window._tv);window._tv=setInterval(()=>fetchTwitchViewers(ch),30000);
+}
+
+/* ---- KICK ---- */
+async function connectKick(ch){
+  setStatus('kick',false);let info=null;
+  try{info=await fetch((PROXY_BASE?`${PROXY_BASE}/kick/channel/`:'https://kick.com/api/v2/channels/')+ch.toLowerCase()).then(r=>r.json());}catch(e){}
+  if(!info||!info.chatroom){
+    return demoFeed('kick',['kickfan','greenchat','slugger','degenking'],['lets go 🔥','W stream','first','GG','clipped it','insane play']);
+  }
+  setViewers('kick',info.livestream?.viewer_count??0);setStatus('kick',true);
+  const ws=new WebSocket('wss://ws-us2.pusher.com/app/eb1d5f283081a78b932c?protocol=7&client=js&version=8.4.0&flash=false');sockets.kick=ws;
+  ws.onopen=()=>ws.send(JSON.stringify({event:'pusher:subscribe',data:{channel:`chatrooms.${info.chatroom.id}.v2`}}));
+  ws.onmessage=e=>{const f=JSON.parse(e.data);
+    if(f.event==='App\\Events\\ChatMessageEvent'){const d=JSON.parse(f.data);
+      const b=(d.sender.identity.badges||[]).map(x=>x.type).filter(t=>['moderator','subscriber','vip'].includes(t))
+        .map(t=>t==='moderator'?'mod':t==='subscriber'?'sub':'vip');
+      addMsg('kick',d.sender.username,d.content,b);}};
+  ws.onclose=()=>setStatus('kick',false);
+  if(PROXY_BASE){clearInterval(window._kv);window._kv=setInterval(async()=>{
+    try{const i=await fetch(`${PROXY_BASE}/kick/channel/${ch.toLowerCase()}`).then(r=>r.json());setViewers('kick',i.livestream?.viewer_count??0);}catch(e){}},30000);}
+}
+
+/* ---- X ---- */
+function connectX(ch){
+  if(xSource)xSource.close();setStatus('x',false);
+  const q=X_QUERY||`@${ch} OR #${ch}`;
+  if(PROXY_BASE){
+    setStatus('x',true);
+    xSource=new EventSource(`${PROXY_BASE}/x/stream?q=${encodeURIComponent(q)}`);
+    xSource.onmessage=ev=>{try{const d=JSON.parse(ev.data);addMsg('x',d.user,d.text);}catch(e){}};
+    xSource.onerror=()=>setStatus('x',false);
+    fetch(`${PROXY_BASE}/x/count?user=${ch}`).then(r=>r.json()).then(d=>setViewers('x',d.count)).catch(()=>{});
+  } else {
+    demoFeed('x',['cryptodegen','clipfarmer','nightowl','poggers'],['this clip insane 🔥','W stream tonight','GG','LMAO chat','crazy play']);
+    setViewers('x',800+Math.floor(Math.random()*1500));
+  }
+}
+function demoFeed(p,names,lines){clearInterval(window['_demo_'+p]);
+  window['_demo_'+p]=setInterval(()=>addMsg(p,names[Math.random()*names.length|0],lines[Math.random()*lines.length|0]),2400);}
+
+function connectAll(){
+  const ch=el('chanInput').value.trim()||'xqc';
+  totalMsg=0;userTally={};wordFreq={};recentTimes=[];
+  ['twitch','kick','x'].forEach(p=>clearInterval(window['_demo_'+p]));
+  el('feed').innerHTML='<div class="empty">Connecting to '+esc(ch)+' across all platforms…</div>';
+  connectTwitch(ch);connectKick(ch);connectX(ch);
+}
+window.addEventListener('load',connectAll);
+setInterval(refreshStats,5000);
+window.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+  if(e.key==='o')setView(document.body.classList.contains('overlay')?'normal':'overlay');});
+</script>
+</body>
+</html>

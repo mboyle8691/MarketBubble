@@ -1,0 +1,6 @@
+name = "omnichat-edge"
+main = "src/worker.js"
+compatibility_date = "2024-09-01"
+
+# X_BEARER is set via:  wrangler secret put X_BEARER
+# (never hardcode the token here)
